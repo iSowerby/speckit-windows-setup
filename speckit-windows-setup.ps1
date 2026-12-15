@@ -64,35 +64,57 @@ function Show-Banner {
     Write-Host -ForegroundColor $entry ((' ' * $padding) + $tagline)
 }
 
-function Show-Panel([string]$title, [string[]]$lines, $colour = $heading) {
+function Show-Panel([string]$title, [string[]]$lines, $colour = $heading, [switch]$Menu) {
     $width = Get-DisplayWidth
+    $boxed = $width -ge [Math]::Max(40, $title.Length + 6) -and ![Console]::IsOutputRedirected
     Write-Host ''
-    if ($width -lt [Math]::Max(40, $title.Length + 6) -or [Console]::IsOutputRedirected) {
+    if ($boxed) {
+        $space = $width - $title.Length - 4
+        $left = [int][Math]::Floor($space / 2)
+        Write-Host -ForegroundColor $colour ('╭' + ('─' * $left) + " $title " + ('─' * ($space - $left)) + '╮')
+        $limit = $width - 6
+    } else {
         Write-Host -ForegroundColor $colour $title
-        foreach ($line in $lines) { Write-Host $line }
-        return
+        if (!$Menu) {
+            foreach ($line in $lines) { Write-Host $line }
+            return
+        }
+        $limit = [Math]::Max(20, $width)
     }
-    $space = $width - $title.Length - 4
-    $left = [int][Math]::Floor($space / 2)
-    Write-Host -ForegroundColor $colour ('╭' + ('─' * $left) + " $title " + ('─' * ($space - $left)) + '╮')
-    $limit = $width - 6
     foreach ($line in $lines) {
         foreach ($row in ($line -split '\r?\n')) {
             $text = $row.Replace("`t", '    ')
+            $prefix = ''
+            $ink = $muted
+            # Colour menu keys separately and align wrapped text under its label.
+            if ($Menu -and $text -match '^(\[[^\]]+\] +| +↳ | +)(.*)$') {
+                $prefix = $Matches[1]
+                $text = $Matches[2]
+                if ($prefix.StartsWith('[')) { $ink = $detail }
+            }
+            $available = [Math]::Max(1, $limit - $prefix.Length)
             do {
-                $cut = [Math]::Min($limit, $text.Length)
+                $cut = [Math]::Min($available, $text.Length)
                 if ($cut -lt $text.Length) {
                     $gap = $text.LastIndexOf(' ', $cut)
                     if ($gap -gt 0) { $cut = $gap }
                 }
-                Write-Host -NoNewline -ForegroundColor $colour '│  '
-                Write-Host -NoNewline ($text.Substring(0,$cut).PadRight($limit))
-                Write-Host -ForegroundColor $colour '  │'
+                if ($boxed) { Write-Host -NoNewline -ForegroundColor $colour '│  ' }
+                if ($prefix) { Write-Host -NoNewline -ForegroundColor $entry $prefix }
+                $part = $text.Substring(0,$cut)
+                if ($boxed) {
+                    $part = $part.PadRight($available)
+                }
+                if ($Menu) { Write-Host -NoNewline -ForegroundColor $ink $part }
+                else { Write-Host -NoNewline $part }
+                if ($boxed) { Write-Host -ForegroundColor $colour '  │' }
+                else { Write-Host '' }
+                $prefix = ' ' * $prefix.Length
                 $text = $text.Substring($cut).TrimStart()
             } while ($text.Length)
         }
     }
-    Write-Host -ForegroundColor $colour ('╰' + ('─' * ($width - 2)) + '╯')
+    if ($boxed) { Write-Host -ForegroundColor $colour ('╰' + ('─' * ($width - 2)) + '╯') }
     Write-Host ''
 }
 
@@ -229,7 +251,7 @@ function Show-Remote($path) {
     $remotes = @(git.exe -C $path remote)
     if ($LASTEXITCODE -ne 0) { throw "Could not read the local Git repository (exit $LASTEXITCODE)." }
     if (!$remotes.Count) { return $false }
-    Write-Host -ForegroundColor $heading 'This project already has a Git remote.'
+    Write-Host -ForegroundColor $heading 'This project is already connected to a remote repository.'
     foreach ($remote in $remotes) {
         $url = git.exe -C $path remote get-url $remote
         # Do not print credentials embedded in HTTPS URLs.
@@ -240,7 +262,7 @@ function Show-Remote($path) {
     return $true
 }
 
-function Publish-Project($project, $path) {
+function Publish-Project($project, $path, [ValidateSet('private','public')]$visibility) {
     Confirm-Tool 'gh.exe' 'GitHub.cli' 'GitHub CLI' 'https://cli.github.com/'
     Show-Panel 'GitHub Sign-in' @(
         'If asked, open the GitHub link and enter the verification code below.'
@@ -260,33 +282,38 @@ function Publish-Project($project, $path) {
     if ($LASTEXITCODE -ne 0) { throw "Could not look up the signed-in GitHub account (exit $LASTEXITCODE)." }
     $account = ($accountJson -join [Environment]::NewLine) | ConvertFrom-Json
     Write-Step 'GitHub account' $account.login
-    Write-Host -ForegroundColor $heading 'Publish to private GitHub'
+    $repoName = $account.login + '/' + ($project -replace ' +', '-')
+    Write-Host -ForegroundColor $heading "Publish to a $visibility GitHub repository"
     Write-Host 'New commits in this project will use your GitHub no-reply email.'
     Write-Host 'Existing commits keep their original author details.'
+    # Recheck after sign-in before modifying the repository.
+    if (Show-Remote $path) { exit 0 }
     $gitEmail = '{0}+{1}@users.noreply.github.com' -f $account.id, $account.login
     & git.exe -C $path config --local user.email $gitEmail
     if ($LASTEXITCODE -ne 0) { throw 'Could not set the Git author email.' }
     & git.exe -C $path rev-parse --verify --quiet HEAD > $null
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -eq 1) {
         Write-Step 'Create first commit'
         & git.exe -C $path add --all
         if ($LASTEXITCODE -ne 0) { throw 'Could not stage the project files.' }
         & git.exe -C $path commit -m 'Initial Spec Kit setup'
         if ($LASTEXITCODE -ne 0) { throw 'Could not create the initial commit.' }
         Write-Step 'First commit' 'saved'
-    } else {
+    } elseif ($LASTEXITCODE -eq 0) {
         Write-Step 'Use existing commits' 'ready'
+    } else {
+        throw 'Could not check the current commit. Publishing stopped.'
     }
-    $repoName = $account.login + '/' + ($project -replace ' +', '-')
-    Write-Step "Create private repository $repoName"
-    & gh.exe repo create $repoName --private
+    # Only a successful creation in this run permits the initial push.
+    Write-Step "Create $visibility repository $repoName"
+    & gh.exe repo create $repoName "--$visibility"
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not create the private repository (exit $LASTEXITCODE).`n- Check your connection and whether $repoName already exists on GitHub.`n- Once resolved, run setup again using the same project name. Your commits are saved locally."
+        throw "Could not create the $visibility repository (exit $LASTEXITCODE).`n- Check your connection and whether $repoName already exists on GitHub.`n- Nothing was pushed. Your commits are saved locally."
     }
     $repoUrl = 'https://github.com/' + $repoName
     & git.exe -C $path remote add origin $repoUrl
     if ($LASTEXITCODE -ne 0) { throw "Created $repoUrl but could not connect it. Check git remote -v before adding origin manually." }
-    Write-Step 'Private repository' 'created'
+    Write-Step "$visibility repository" 'created'
     Write-Step 'Push committed files'
     & git.exe -C $path -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push --set-upstream origin HEAD
     if ($LASTEXITCODE -ne 0) {
@@ -295,12 +322,13 @@ function Publish-Project($project, $path) {
     Write-Step 'Push committed files' 'complete'
 }
 
-function Show-Result($project, $path, $assistant, $published) {
+function Show-Result($project, $path, $assistant, $visibility) {
+    $published = $visibility -ne 'local'
     $title = 'Project created successfully'
     $repository = 'Local Git'
     if ($published) {
         $title = 'Project published successfully'
-        $repository = 'Local Git + Private GitHub'
+        $repository = "Local Git + $visibility GitHub"
     }
     $summary = @(
         "Project          $project"
@@ -318,7 +346,7 @@ function Show-Result($project, $path, $assistant, $published) {
         $next += '2. Your committed files are on GitHub. Commit and push future changes with Git.'
     } else {
         $next += '2. Make your first commit when ready.'
-        $next += '3. To publish privately later, rerun setup and enter the same project name.'
+        $next += '3. To publish later, rerun setup and enter the same project name.'
     }
     Show-Panel 'Next Steps' $next
 }
@@ -332,11 +360,8 @@ try {
         "Git author       $($settings.Author)"
         "Source folder    $projectsDir"
     )
-    Write-Host "- Enter a new project name to create a project."
-    Write-Host "- Enter the name of an existing local Git project"
-    Write-Host "  to publish it to a private GitHub repository."
-    Write-Host ""
-    Write-Host "Press Enter without a name to cancel."
+    Write-Host -ForegroundColor $muted 'Enter a new folder name to create a project or an existing one to publish it.'
+    Write-Host -ForegroundColor $muted 'Leave the name blank to cancel.'
     $assistant = $null
     $resume = $false
     while ($true) {
@@ -362,42 +387,74 @@ try {
             'No commits yet? The first commit includes all non-ignored files.'
             'Otherwise, only commits are pushed. Uncommitted changes stay local.'
         ) $warning
-        Write-Host -ForegroundColor $heading 'Would you like to publish this project to a private GitHub repository?'
-        Write-Host ''
-        Write-Host -ForegroundColor $entry '- Y - Create a private GitHub repository and push your project to GitHub.'
-        Write-Host -ForegroundColor $entry '- N - Keep the project local and return to the project name prompt.'
-        do { $answer = Read-SetupInput 'Enter your choice [Y/N] (Enter for N)' } until ($answer -match '^(y(es)?|no?)?$')
-        if ($answer -match '^y') {
-            $resume = $true
-            $publish = $true
-            break
-        }
+        $resume = $true
+        break
     }
 
     if (!$resume) {
-        Show-Panel 'Choose your coding assistant' @(
-            '1. Claude Code'
-            '2. Codex'
-            '3. GitHub Copilot'
+        Show-Panel 'Choose your coding assistant' -Menu @(
+            '[1] Claude Code'
+            '[2] Codex'
+            '[3] GitHub Copilot'
             ''
-            'Spec Kit creates the configuration files for your selected assistant.'
+            '    Spec Kit adds configuration files for the assistant you choose.'
         )
         $selection = Read-SetupInput 'Enter your choice [1/2/3]' '123'
         if ($selection -eq 0) { exit 0 }
         if ($selection -notin 1,2,3) { throw 'Could not read the assistant choice.' }
         $assistant = @('Claude Code','Codex','GitHub Copilot')[$selection - 1]
         $integration = @('claude','codex','copilot')[$selection - 1]
-        Show-Panel 'Where would you like to store your project?' @(
-            '1. Local Git repository'
-            '   Keep the project on this PC. Rerun setup to publish later.'
-            ''
-            '2. Local Git repository + private GitHub repository'
-            '   Create and push the first commit. GitHub sign-in may be required.'
-        )
-        $selection = Read-SetupInput 'Enter your choice [1/2]' '12'
+    }
+
+    # Keep the project name and assistant when returning from public confirmation.
+    $menuTitle = if ($resume) { 'Publish this local project?' } else { 'Choose a repository' }
+    $options = @(
+        if ($resume) {
+            '[1] Keep local and cancel'
+            '    ↳ Exit without changing your project.'
+        } else {
+            '[1] Local Git only'
+            '    ↳ Keep files on this PC. Rerun setup to publish later.'
+        }
+        ''
+        '[2] Local Git + private GitHub'
+        '    ↳ Only people with access can view the repository.'
+        ''
+        '[3] Local Git + public GitHub'
+        '    ↳ Anyone can view the files and commit history.'
+        ''
+        if ($resume) {
+            '    Both GitHub options publish your current branch once.'
+        } else {
+            '    Both GitHub options create and push the first commit.'
+        }
+    )
+
+    while ($true) {
+        Show-Panel $menuTitle $options -Menu
+        $selection = Read-SetupInput 'Enter your choice [1/2/3]' '123'
         if ($selection -eq 0) { exit 0 }
-        if ($selection -notin 1,2) { throw 'Could not read the repository choice.' }
-        $publish = $selection -eq 2
+        if ($selection -notin 1,2,3) { throw 'Could not read the repository choice.' }
+        $visibility = @('local','private','public')[$selection - 1]
+        if ($resume -and $visibility -eq 'local') { exit 0 }
+        if ($visibility -ne 'public') { break }
+
+        Show-Panel 'WARNING: Public GitHub Repository' @(
+            "Project: $projectPath"
+            'Anyone can see files, commit history and author details.'
+            'No commits yet? Setup includes all non-ignored files.'
+            'Check files and history for secrets, personal data and confidential information.'
+            ''
+            '[Y]          Publish publicly'
+            '[N or Enter] Back to repository options'
+        ) $warning -Menu
+        do {
+            $answer = Read-SetupInput 'Publish publicly? [Y/N]'
+        } until ($answer -match '^(y(es)?|no?)?$')
+        if ($answer -match '^y') { break }
+    }
+
+    if (!$resume) {
         Write-Host -ForegroundColor $heading 'Prepare Spec Kit project'
         Write-Step 'Coding assistant' $assistant
         New-ProjectFiles $project $integration $settings.Author
@@ -405,8 +462,8 @@ try {
         if ($integration -eq 'copilot') { Write-Host -ForegroundColor $detail "Copilot files: $projectPath\.github" }
     }
     $localReady = $true
-    if ($publish) { Publish-Project $project $projectPath }
-    Show-Result $project $projectPath $assistant $publish
+    if ($visibility -ne 'local') { Publish-Project $project $projectPath $visibility }
+    Show-Result $project $projectPath $assistant $visibility
     exit 0
 } catch {
     $message = "[ERROR] " + $_.Exception.Message
