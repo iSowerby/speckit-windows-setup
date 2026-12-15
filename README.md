@@ -1,6 +1,6 @@
 # Spec Kit Windows Setup
 
-## 1 Save [Git author name & Source folder path] to README
+## 1 - Save [Git author name & Source folder path] to README
 
 > [!CAUTION]
 > **MANDATORY**
@@ -14,14 +14,14 @@ Git author name:
 Source folder: C:\Projects
 ```
 
-## 2 Setup Requirements
+## 2 - Setup Requirements
 
 | Symbol | Meaning |
 | :---: | --- |
 | ✅ | Required for setup |
 | ❌ | Not required for setup |
 
-### 2.1 Manual Setup
+### 2.1 - Manual Setup
 
 <table>
   <thead>
@@ -67,7 +67,7 @@ Source folder: C:\Projects
   </tbody>
 </table>
 
-### 2.2 Automatic Setup (handled by Spec Kit Windows Setup)
+### 2.2 - Automatic Setup (handled by Spec Kit Windows Setup)
 
 <table>
   <thead>
@@ -103,7 +103,7 @@ Source folder: C:\Projects
   </tbody>
 </table>
 
-# 3 Create a project
+# 3 - Create a project
 
 1. Double-click **`speckit-windows-setup.bat`**
 2. Name your new folder
@@ -125,7 +125,7 @@ Source folder: C:\Projects
 > - Files, history and author details become public.
 > - Check for secrets, personal data and confidential files first.
 
-# 4 Publish a local project later
+# 4 - Publish a local project later
 
 1. Double Click **`speckit-windows-setup.bat`**
 2. Enter Local Git Project Name (must have same source folder)
@@ -147,7 +147,7 @@ Source folder: C:\Projects
 > - Public repositories stay public. Private repositories stay private.
 > - Use Git for future commits and pushes.
 
-# 5 Troubleshooting
+# 5 - Troubleshooting
 
 | Issue | Solution |
 | --- | --- |
