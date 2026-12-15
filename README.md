@@ -1,28 +1,44 @@
 # Spec Kit Windows Setup
 
-Create a Spec Kit project for Claude Code, Codex, or GitHub Copilot. You’ll need Git for Windows and an internet connection. The script installs uv if needed.
+## Before you start
 
-## Edit this README
+- Extract the ZIP (Keep all files together)
+- Connect to the internet (Install your coding assistant separately)
 
-1. **Git author name (required)** — Enter the name you want on commits after the colon. You can leave your email out.
-2. **Source folder (optional)** — Enter a full Windows path or leave it blank to use `C:\Projects`. The script creates the folder if needed.
+> **⚠️ MANDATORY**  
+> Enter author and source below then save README
 
 ```text
-Git author name:
+Git author name: 
 Source folder: C:\Projects
 ```
 
 ## Create a project
 
-1. Save `README.md` next to `speckit-windows-setup.bat`, then run the batch file.
-2. Enter a new project folder name using letters, numbers, spaces, hyphens, or underscores.
-3. Choose your coding assistant.
-   - **1 — Claude Code**
-   - **2 — Codex**
-   - **3 — GitHub Copilot**
-4. Choose where to keep the repository.
-   - **1 — Local Git** keeps the project on your computer and shows its folder in the terminal. Make your first commit when you’re ready.
-   - **2 — Local Git + private GitHub** creates and pushes the first commit using your README author name and GitHub no-reply email.
-     1. If GitHub CLI needs to be installed, follow the WinGet prompts.
-     2. If asked to sign in, open the GitHub link, enter the code from the terminal, and approve access.
-     3. Return to the terminal. It shows the local folder and prints the GitHub link after publishing.
+1. Double-click **`speckit-windows-setup.bat`**
+2. Enter a new folder name
+3. Choose
+   - **1** Claude Code
+   - **2** Codex
+   - **3** GitHub Copilot
+4. Choose
+   - **1** Local Git
+   - **2** Local Git + private GitHub
+5. Sign in to GitHub if prompted
+
+## Publish a local project later
+
+1. Rerun setup with the same source folder and project name
+2. **Review what gets published**
+   - First commit — all non-ignored files
+   - Existing commits — committed changes only
+3. Press
+   - **Y** to publish privately
+   - **N** to stay local.
+
+## Troubleshooting
+
+- **Admin approval** — Approve the installation. If setup times out after two minutes, rerun it once installed.
+- **No WinGet** — Install [Git](https://git-scm.com/install/windows) and, for publishing, [GitHub CLI](https://cli.github.com/).
+- **No publishing prompt** — Check for `.git`, `.specify`, no existing Git remote.
+- **Push failed** — Verify the URL with `git remote -v`. Retry with `git push -u origin HEAD`.
