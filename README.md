@@ -34,9 +34,9 @@ Source folder: C:\Projects
   </thead>
   <tbody>
     <tr>
-      <th scope="row">Spec Kit setup files</th>
+      <th scope="row"><a href="https://github.com/iSowerby/speckit-windows-setup/archive/refs/heads/main.zip">Spec Kit setup files</a></th>
       <td colspan="2" align="center">✅</td>
-      <td>Extract the ZIP. Keep all three files together.</td>
+      <td>Extract the ZIP and keep <code>README.md</code>, <code>speckit-windows-setup.bat</code>, and <code>speckit-windows-setup.ps1</code> in the same folder.</td>
     </tr>
     <tr>
       <th scope="row"><a href="https://learn.microsoft.com/en-us/powershell/scripting/windows-powershell/overview">Windows PowerShell</a></th>
@@ -57,7 +57,7 @@ Source folder: C:\Projects
     <tr>
       <th scope="row"><a href="https://learn.microsoft.com/en-us/windows/package-manager/winget/">WinGet</a></th>
       <td colspan="2" align="center">❌</td>
-      <td>Usually included with Windows. Installs missing Git or GitHub CLI. <a href="#troubleshooting">Manual alternative</a>.</td>
+      <td>Usually included with Windows. Setup uses it to install missing Git for Windows or GitHub CLI. <a href="https://learn.microsoft.com/en-us/windows/msix/app-installer/install-update-app-installer">Manual Installation</a> (App Installer).</td>
     </tr>
     <tr>
       <th scope="row">Coding assistant</th>
@@ -82,7 +82,7 @@ Source folder: C:\Projects
     <tr>
       <th scope="row"><a href="https://git-scm.com/install/windows">Git for Windows</a></th>
       <td colspan="2" align="center">✅</td>
-      <td>Installs via WinGet if missing. <a href="#troubleshooting">Manual alternative</a>.</td>
+      <td>Setup installs it via WinGet if missing. <a href="https://git-scm.com/install/windows">Manual Installation</a> (Standalone Installer).</td>
     </tr>
     <tr>
       <th scope="row"><a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://docs.astral.sh/uv/guides/tools/">uvx</a></th>
@@ -98,7 +98,7 @@ Source folder: C:\Projects
       <th scope="row"><a href="https://cli.github.com/">GitHub CLI</a></th>
       <td align="center">❌</td>
       <td align="center">✅</td>
-      <td>Installs via WinGet if missing. <a href="#troubleshooting">Manual alternative</a>.</td>
+      <td>Setup installs it via WinGet if missing. <a href="https://github.com/cli/cli/releases/latest">Manual Installation</a> (Windows MSI under Assets).</td>
     </tr>
   </tbody>
 </table>
@@ -151,10 +151,10 @@ Source folder: C:\Projects
 
 | Issue | Solution |
 | --- | --- |
-| **Setup won't start** | Extract the ZIP. Keep README, BAT and PS1 files together. |
+| **Setup won't start** | Extract the ZIP and keep `README.md`, `speckit-windows-setup.bat`, and `speckit-windows-setup.ps1` in the same folder. |
 | **PowerShell blocked** | Contact IT about script restrictions. |
 | **Access denied** | Choose a writable `Source folder` in this README. |
-| **No WinGet** | Install [Git](https://git-scm.com/install/windows) and, for publishing, [GitHub CLI](https://cli.github.com/). |
+| **WinGet unavailable** | Install any missing tools manually. Use [Git for Windows](https://git-scm.com/install/windows) for all projects and [GitHub CLI](https://github.com/cli/cli/releases/latest) for publishing. Then rerun setup. |
 | **Admin approval** | Approve installation. After a two-minute timeout, rerun setup once installation finishes. |
 | **Spec Kit download failed** | Check internet and GitHub access. |
 | **No publishing prompt** | Requires `.git` and `.specify` folders and no Git remote. |
